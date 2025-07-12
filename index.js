@@ -41,9 +41,47 @@ function verifyJWT(req, res, next) {
 async function run() {
   try {
     const usersCollection = client.db("Borak").collection("users");
+
     const teacherRequestsCollection = client
       .db("Borak")
       .collection("teacher-requests");
+
+    const classesCollection = client.db("Borak").collection("classes");
+
+    const assignmentsCollection = client.db("Borak").collection("assignments");
+
+    const enrollmentsCollection = client.db("Borak").collection("enrollments"); // ✅ Enrollments collection
+
+    const teachingEvaluationsCollection = client
+      .db("Borak")
+      .collection("teaching-evaluations");
+
+    // stripe key
+    const stripe = require("stripe")(process.env.PAYMENT_GATWAY_KEY);
+
+    // Create Payment Intent API
+    app.post("/create-payment-intent", async (req, res) => {
+      const { price } = req.body;
+
+      if (!price || typeof price !== "number") {
+        return res.status(400).send({ message: "Invalid price" });
+      }
+
+      try {
+        const paymentIntent = await stripe.paymentIntents.create({
+          amount: price * 100, // stripe amount in cents
+          currency: "usd", // or 'bdt' if applicable
+          payment_method_types: ["card"],
+        });
+
+        res.send({
+          clientSecret: paymentIntent.client_secret,
+        });
+      } catch (error) {
+        console.error("Payment intent error:", error);
+        res.status(500).send({ message: "Payment Intent creation failed" });
+      }
+    });
 
     // login/register user save in database
     app.post("/users", async (req, res) => {
@@ -75,7 +113,7 @@ async function run() {
       }
     });
 
-    //get user 
+    //get user
     app.get("/users", async (req, res) => {
       try {
         const email = req.query.email;
@@ -160,6 +198,7 @@ async function run() {
       }
     });
 
+    // teacer dlte
     app.delete("/teacher-requests/:id", async (req, res) => {
       const id = req.params.id;
 
@@ -176,6 +215,459 @@ async function run() {
       } catch (error) {
         console.error(error);
         res.status(500).send({ message: "Failed to delete request" });
+      }
+    });
+
+    // Teacher added class API
+    app.post("/classes", async (req, res) => {
+      const newClass = req.body;
+
+      if (
+        !newClass.title ||
+        !newClass.name ||
+        !newClass.email ||
+        !newClass.price ||
+        !newClass.image
+      ) {
+        return res.status(400).send({ message: "Missing required fields" });
+      }
+
+      newClass.createdAt = new Date();
+      newClass.updatedAt = new Date();
+      newClass.status = newClass.status || "pending";
+
+      const result = await classesCollection.insertOne(newClass);
+
+      if (result.insertedId) {
+        res.status(201).send({
+          insertedId: result.insertedId,
+          message: "Class added successfully",
+        });
+      } else {
+        res.status(500).send({ message: "Failed to add class" });
+      }
+    });
+
+    // GET pending classes
+    app.get("/classes", async (req, res) => {
+      try {
+        const status = req.query.status; // query param থেকে status নেবে
+        let query = {};
+        if (status) {
+          query.status = status;
+        }
+
+        const classes = await classesCollection.find(query).toArray();
+        res.send(classes);
+      } catch (error) {
+        console.error(error);
+        res.status(500).send({ message: "Failed to fetch classes" });
+      }
+    });
+
+    // class status update(approve)
+    app.patch("/classes/approve/:id", async (req, res) => {
+      const id = req.params.id;
+      const newStatus = req.body.status; // expected: "accepted"
+
+      try {
+        const result = await classesCollection.updateOne(
+          { _id: new ObjectId(id) },
+          { $set: { status: newStatus, updatedAt: new Date() } }
+        );
+
+        if (result.modifiedCount > 0) {
+          res.send({ message: "Class status updated successfully" });
+        } else {
+          res
+            .status(404)
+            .send({ message: "Class not found or status unchanged" });
+        }
+      } catch (error) {
+        console.error(error);
+        res.status(500).send({ message: "Failed to update class status" });
+      }
+    });
+
+    // class dlte API
+    app.delete("/classes/:id", async (req, res) => {
+      const id = req.params.id;
+
+      try {
+        const result = await classesCollection.deleteOne({
+          _id: new ObjectId(id),
+        });
+        if (result.deletedCount > 0) {
+          res.send({ message: "Class deleted successfully" });
+        } else {
+          res.status(404).send({ message: "Class not found" });
+        }
+      } catch (error) {
+        console.error(error);
+        res.status(500).send({ message: "Failed to delete class" });
+      }
+    });
+
+    // class Teacher  email fetch
+
+    app.get("/classes/teacher", async (req, res) => {
+      const email = req.query.email;
+      if (!email) return res.status(400).send({ message: "Email is required" });
+
+      try {
+        const classes = await classesCollection.find({ email }).toArray();
+        res.send(classes);
+      } catch (error) {
+        res.status(500).send({ message: "Failed to fetch classes" });
+      }
+    });
+
+    // update class
+    app.patch("/classes/:id", async (req, res) => {
+      const id = req.params.id;
+      const updateData = req.body;
+
+      try {
+        const result = await classesCollection.updateOne(
+          { _id: new ObjectId(id) },
+          { $set: { ...updateData, updatedAt: new Date() } }
+        );
+
+        if (result.modifiedCount > 0) {
+          res.send({ message: "Class updated successfully" });
+        } else {
+          res
+            .status(404)
+            .send({ message: "Class not found or no changes made" });
+        }
+      } catch (error) {
+        res.status(500).send({ message: "Failed to update class" });
+      }
+    });
+
+    // ক্লাস আইডি দিয়ে ক্লাসের বিস্তারিত আনবে
+    app.get("/classes/:id", async (req, res) => {
+      const id = req.params.id;
+      try {
+        const classItem = await classesCollection.findOne({
+          _id: new ObjectId(id),
+        });
+        if (!classItem) {
+          return res.status(404).send({ message: "Class not found" });
+        }
+        res.send(classItem);
+      } catch (error) {
+        console.error("Error fetching class by id:", error);
+        res.status(500).send({ message: "Failed to fetch class" });
+      }
+    });
+
+    // class dlte  by teacer
+    app.delete("/classes/:id", async (req, res) => {
+      const id = req.params.id;
+      try {
+        const result = await classesCollection.deleteOne({
+          _id: new ObjectId(id),
+        });
+        if (result.deletedCount > 0) {
+          res.send({ message: "Class deleted successfully" });
+        } else {
+          res.status(404).send({ message: "Class not found" });
+        }
+      } catch (error) {
+        res.status(500).send({ message: "Failed to delete class" });
+      }
+    });
+
+    // নতুন অ্যাসাইনমেন্ট যোগ করা
+    app.post("/assignments", async (req, res) => {
+      const assignment = req.body;
+
+      if (
+        !assignment.title ||
+        !assignment.deadline ||
+        !assignment.classId ||
+        !assignment.image
+      ) {
+        return res.status(400).send({ message: "Missing required fields" });
+      }
+
+      assignment.createdAt = new Date();
+      assignment.updatedAt = new Date();
+
+      try {
+        const result = await assignmentsCollection.insertOne(assignment);
+        if (result.insertedId) {
+          res.status(201).send({
+            insertedId: result.insertedId,
+            message: "Assignment added successfully",
+          });
+        } else {
+          res.status(500).send({ message: "Failed to add assignment" });
+        }
+      } catch (error) {
+        console.error(error);
+        res.status(500).send({ message: "Server error" });
+      }
+    });
+
+    // ক্লাস অনুযায়ী অ্যাসাইনমেন্টগুলো ফেচ করা
+    app.get("/assignments", async (req, res) => {
+      const classId = req.query.classId;
+
+      if (!classId) {
+        return res
+          .status(400)
+          .send({ message: "classId query param is required" });
+      }
+
+      try {
+        const assignments = await assignmentsCollection
+          .find({ classId })
+          .sort({ createdAt: -1 })
+          .toArray();
+        res.send(assignments);
+      } catch (error) {
+        console.error(error);
+        res.status(500).send({ message: "Failed to fetch assignments" });
+      }
+    });
+
+    // স্টুডেন্ট এনরোল করবে
+    app.post("/enrollments", async (req, res) => {
+      const { classId, studentEmail } = req.body;
+
+      if (!classId || !studentEmail) {
+        return res
+          .status(400)
+          .send({ message: "classId and studentEmail are required" });
+      }
+
+      try {
+        // Check if already enrolled (classId as string)
+        const existing = await enrollmentsCollection.findOne({
+          classId,
+          studentEmail,
+        });
+
+        if (existing) {
+          return res.status(409).send({ message: "Already enrolled" });
+        }
+
+        // Insert enrollment record (classId as string)
+        const result = await enrollmentsCollection.insertOne({
+          classId,
+          studentEmail,
+          enrolledAt: new Date(),
+        });
+
+        res.status(201).send({
+          message: "Enrolled successfully",
+          insertedId: result.insertedId,
+        });
+      } catch (error) {
+        console.error(error);
+        res.status(500).send({ message: "Enrollment failed" });
+      }
+    });
+
+    // get enrollment
+    app.get("/enrollments", async (req, res) => {
+      const studentEmail = req.query.studentEmail;
+
+      if (!studentEmail) {
+        return res
+          .status(400)
+          .send({ message: "studentEmail query param is required" });
+      }
+
+      try {
+        const enrollments = await enrollmentsCollection
+          .find({ studentEmail })
+          .toArray();
+        res.send(enrollments);
+      } catch (error) {
+        console.error(error);
+        res.status(500).send({ message: "Failed to fetch enrollments" });
+      }
+    });
+
+    // Enrollment count for a class (classId as string)
+    app.get("/enrollments/count", async (req, res) => {
+      const classId = req.query.classId;
+
+      if (!classId) {
+        return res.status(400).send({ message: "classId is required" });
+      }
+
+      try {
+        const count = await enrollmentsCollection.countDocuments({ classId });
+        res.send({ count });
+      } catch (error) {
+        console.error("Error getting enrollment count:", error);
+        res.status(500).send({ message: "Failed to get enrollment count" });
+      }
+    });
+
+    // ✅ Add this route in your backend server
+    // app.get("/submissions/count", async (req, res) => {
+    //   const classId = req.query.classId;
+
+    //   if (!classId) {
+    //     return res.status(400).send({ message: "classId is required" });
+    //   }
+
+    //   try {
+    //     const count = await client
+    //       .db("Borak")
+    //       .collection("submissions")
+    //       .countDocuments({ classId });
+
+    //     res.send({ count });
+    //   } catch (error) {
+    //     console.error("Error getting submission count:", error);
+    //     res.status(500).send({ message: "Failed to get submission count" });
+    //   }
+    // });
+
+    // submiton count
+
+    app.get("/submissions/count-by-assignment", async (req, res) => {
+      const assignmentId = req.query.assignmentId;
+
+      if (!assignmentId) {
+        return res.status(400).send({ message: "assignmentId is required" });
+      }
+
+      try {
+        const submissionsCollection = client
+          .db("Borak")
+          .collection("submissions");
+
+        const count = await submissionsCollection.countDocuments({
+          assignmentId: new ObjectId(assignmentId),
+        });
+
+        res.send({ count });
+      } catch (error) {
+        console.error("Error getting submission count by assignment:", error);
+        res.status(500).send({ message: "Failed to get submission count" });
+      }
+    });
+
+    // enroll count
+    // ✅ Total enrollment count
+    app.get("/enrollments/count-all", async (req, res) => {
+      try {
+        const count = await enrollmentsCollection.countDocuments();
+        res.send({ count });
+      } catch (err) {
+        console.error("Failed to count enrollments", err);
+        res.status(500).send({ message: "Failed to count enrollments" });
+      }
+    });
+
+    // total enroll
+    // ✅ Total enrollment count route
+    app.get("/enrollments/count-all", async (req, res) => {
+      try {
+        const count = await enrollmentsCollection.countDocuments();
+        res.send({ count });
+      } catch (err) {
+        console.error("Failed to count enrollments", err);
+        res.status(500).send({ message: "Failed to count enrollments" });
+      }
+    });
+
+    // POST teaching evaluation যোগ করা
+    app.post("/teaching-evaluations", async (req, res) => {
+      const evaluation = req.body;
+
+      if (
+        !evaluation.classId ||
+        !evaluation.description ||
+        !evaluation.rating
+      ) {
+        return res
+          .status(400)
+          .send({ message: "classId, description and rating are required" });
+      }
+
+      evaluation.createdAt = new Date();
+      evaluation.updatedAt = new Date();
+
+      try {
+        const result = await teachingEvaluationsCollection.insertOne(
+          evaluation
+        );
+        if (result.insertedId) {
+          res.status(201).send({
+            insertedId: result.insertedId,
+            message: "Evaluation added successfully",
+          });
+        } else {
+          res.status(500).send({ message: "Failed to add evaluation" });
+        }
+      } catch (error) {
+        console.error(error);
+        res.status(500).send({ message: "Server error" });
+      }
+    });
+
+    // GET teaching evaluations by classId (optional)
+    app.get("/teaching-evaluations", async (req, res) => {
+      const classId = req.query.classId;
+
+      if (!classId) {
+        return res
+          .status(400)
+          .send({ message: "classId query param is required" });
+      }
+
+      try {
+        const evaluations = await teachingEvaluationsCollection
+          .find({ classId })
+          .toArray();
+        res.send(evaluations);
+      } catch (error) {
+        console.error(error);
+        res.status(500).send({ message: "Failed to fetch evaluations" });
+      }
+    });
+
+    // assigmnt add
+    app.post("/assignments/:id/submit", async (req, res) => {
+      const assignmentId = req.params.id;
+      const { submissionText } = req.body;
+
+      if (!submissionText || submissionText.trim() === "") {
+        return res.status(400).send({ message: "Submission text is required" });
+      }
+
+      try {
+        const submissionsCollection = client
+          .db("Borak")
+          .collection("submissions");
+
+        const newSubmission = {
+          assignmentId: new ObjectId(assignmentId),
+          submissionText,
+          submittedAt: new Date(),
+          // তুমি চাইলে studentEmail বা userId ও রাখতে পারো, যদি ক্লায়েন্ট থেকে পাঠাও
+        };
+
+        const result = await submissionsCollection.insertOne(newSubmission);
+
+        if (result.insertedId) {
+          res
+            .status(201)
+            .send({ message: "Assignment submitted successfully" });
+        } else {
+          res.status(500).send({ message: "Failed to submit assignment" });
+        }
+      } catch (error) {
+        console.error("Submit assignment error:", error);
+        res.status(500).send({ message: "Server error" });
       }
     });
 

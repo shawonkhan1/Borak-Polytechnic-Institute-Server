@@ -198,25 +198,57 @@ async function run() {
       }
     });
 
-    // teacer dlte
-    app.delete("/teacher-requests/:id", async (req, res) => {
-      const id = req.params.id;
+    // teacher requst reject and role is rejected
+    
+    app.patch("/teacher-requests/reject/:email", async (req, res) => {
+      const email = req.params.email;
 
       try {
-        const result = await teacherRequestsCollection.deleteOne({
-          _id: new ObjectId(id),
-        });
+        // 1. Update user role to "rejected"
+        const userUpdateResult = await usersCollection.updateOne(
+          { email },
+          { $set: { role: "rejected", updatedAt: new Date() } }
+        );
 
-        if (result.deletedCount > 0) {
-          res.send({ message: "Request deleted successfully" });
+        // 2. Optional: update teacher-requests collection status to "rejected"
+        const requestUpdateResult = await teacherRequestsCollection.updateOne(
+          { email },
+          { $set: { status: "rejected", updatedAt: new Date() } }
+        );
+
+        if (
+          userUpdateResult.modifiedCount > 0 ||
+          requestUpdateResult.modifiedCount > 0
+        ) {
+          res.send({ message: "User rejected successfully" });
         } else {
-          res.status(404).send({ message: "Request not found" });
+          res.status(404).send({ message: "User or request not found" });
         }
       } catch (error) {
-        console.error(error);
-        res.status(500).send({ message: "Failed to delete request" });
+        console.error("Reject teacher request error:", error);
+        res.status(500).send({ message: "Failed to reject teacher request" });
       }
     });
+
+    // teacher dlte future a implements korbo
+    // app.delete("/teacher-requests/:id", async (req, res) => {
+    //   const id = req.params.id;
+
+    //   try {
+    //     const result = await teacherRequestsCollection.deleteOne({
+    //       _id: new ObjectId(id),
+    //     });
+
+    //     if (result.deletedCount > 0) {
+    //       res.send({ message: "Request deleted successfully" });
+    //     } else {
+    //       res.status(404).send({ message: "Request not found" });
+    //     }
+    //   } catch (error) {
+    //     console.error(error);
+    //     res.status(500).send({ message: "Failed to delete request" });
+    //   }
+    // });
 
     // Teacher added class API
     app.post("/classes", async (req, res) => {

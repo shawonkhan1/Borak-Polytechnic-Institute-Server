@@ -50,7 +50,7 @@ async function run() {
 
     const assignmentsCollection = client.db("Borak").collection("assignments");
 
-    const enrollmentsCollection = client.db("Borak").collection("enrollments"); // ✅ Enrollments collection
+    const enrollmentsCollection = client.db("Borak").collection("enrollments");
 
     const teachingEvaluationsCollection = client
       .db("Borak")
@@ -199,18 +199,16 @@ async function run() {
     });
 
     // teacher requst reject and role is rejected
-    
     app.patch("/teacher-requests/reject/:email", async (req, res) => {
       const email = req.params.email;
 
       try {
-        // 1. Update user role to "rejected"
+        // Reject করলে role হবে "student" (rejected না)
         const userUpdateResult = await usersCollection.updateOne(
           { email },
-          { $set: { role: "rejected", updatedAt: new Date() } }
+          { $set: { role: "student", updatedAt: new Date() } }
         );
 
-        // 2. Optional: update teacher-requests collection status to "rejected"
         const requestUpdateResult = await teacherRequestsCollection.updateOne(
           { email },
           { $set: { status: "rejected", updatedAt: new Date() } }
@@ -220,13 +218,44 @@ async function run() {
           userUpdateResult.modifiedCount > 0 ||
           requestUpdateResult.modifiedCount > 0
         ) {
-          res.send({ message: "User rejected successfully" });
+          res.send({ message: "User rejected and role set to student" });
         } else {
           res.status(404).send({ message: "User or request not found" });
         }
       } catch (error) {
         console.error("Reject teacher request error:", error);
         res.status(500).send({ message: "Failed to reject teacher request" });
+      }
+    });
+
+    // ✅ Approve teacher request and set role to "teacher"
+    app.patch("/teacher-requests/status/:email", async (req, res) => {
+      const email = req.params.email;
+
+      try {
+        // 1. Update the user's role to "teacher"
+        const userUpdateResult = await usersCollection.updateOne(
+          { email },
+          { $set: { role: "teacher", updatedAt: new Date() } }
+        );
+
+        // 2. Update the teacher request status to "approved"
+        const requestUpdateResult = await teacherRequestsCollection.updateOne(
+          { email },
+          { $set: { status: "approved", updatedAt: new Date() } }
+        );
+
+        if (
+          userUpdateResult.modifiedCount > 0 ||
+          requestUpdateResult.modifiedCount > 0
+        ) {
+          res.send({ message: "Teacher approved successfully" });
+        } else {
+          res.status(404).send({ message: "User or request not found" });
+        }
+      } catch (error) {
+        console.error("Teacher approval error:", error);
+        res.status(500).send({ message: "Internal server error" });
       }
     });
 
@@ -611,7 +640,7 @@ async function run() {
       }
     });
 
-    // POST teaching evaluation যোগ করা
+    // POST teaching evaluation
     app.post("/teaching-evaluations", async (req, res) => {
       const evaluation = req.body;
 
@@ -643,6 +672,20 @@ async function run() {
       } catch (error) {
         console.error(error);
         res.status(500).send({ message: "Server error" });
+      }
+    });
+
+    // Get all teaching evaluations
+    app.get("/teaching-evaluations/all", async (req, res) => {
+      try {
+        const evaluations = await teachingEvaluationsCollection
+          .find({})
+          .sort({ createdAt: -1 }) // নতুনগুলো আগে
+          .toArray();
+        res.send(evaluations);
+      } catch (error) {
+        console.error("Failed to fetch all evaluations:", error);
+        res.status(500).send({ message: "Failed to fetch evaluations" });
       }
     });
 

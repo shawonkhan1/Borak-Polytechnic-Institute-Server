@@ -228,7 +228,7 @@ async function run() {
       }
     });
 
-    // ✅ Approve teacher request and set role to "teacher"
+    //  Approve teacher request and set role to "teacher"
     app.patch("/teacher-requests/status/:email", async (req, res) => {
       const email = req.params.email;
 
@@ -309,19 +309,37 @@ async function run() {
       }
     });
 
-    // GET pending classes
+    // GET pending classes and pegination 
     app.get("/classes", async (req, res) => {
       try {
-        const status = req.query.status; // query param থেকে status নেবে
+        const status = req.query.status;
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 6;
+        const skip = (page - 1) * limit;
+
         let query = {};
         if (status) {
           query.status = status;
         }
 
-        const classes = await classesCollection.find(query).toArray();
-        res.send(classes);
+        const total = await classesCollection.countDocuments(query);
+
+        const classes = await classesCollection
+          .find(query)
+          .skip(skip)
+          .limit(limit)
+          .sort({ createdAt: -1 }) // নতুন ক্লাস আগে চাইলে
+          .toArray();
+
+        const totalPages = Math.ceil(total / limit);
+
+        res.send({
+          classes,
+          currentPage: page,
+          totalPages,
+        });
       } catch (error) {
-        console.error(error);
+        console.error("Error fetching paginated classes:", error);
         res.status(500).send({ message: "Failed to fetch classes" });
       }
     });

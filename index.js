@@ -187,14 +187,42 @@ async function run() {
       }
     });
 
-    // GET /teacher-requests
+  
+
+    // get teacher req in paginaton
     app.get("/teacher-requests", async (req, res) => {
       try {
-        const requests = await teacherRequestsCollection.find({}).toArray();
-        res.send(requests);
+        let { page = 1, limit = 5, category = "" } = req.query;
+        page = parseInt(page);
+        limit = parseInt(limit);
+
+       
+        const query = {
+          status: { $ne: "approved" }, 
+        };
+
+        if (category) {
+          query.category = { $regex: category, $options: "i" };
+        }
+
+        const total = await teacherRequestsCollection.countDocuments(query);
+
+        const requests = await teacherRequestsCollection
+          .find(query)
+          .skip((page - 1) * limit)
+          .limit(limit)
+          .sort({ createdAt: -1 })
+          .toArray();
+
+        res.json({
+          requests,
+          currentPage: page,
+          totalPages: Math.ceil(total / limit),
+          totalRequests: total,
+        });
       } catch (error) {
-        console.error(error);
-        res.status(500).send({ message: "Failed to fetch teacher requests" });
+        console.error("Error fetching teacher requests:", error);
+        res.status(500).json({ message: "Failed to fetch teacher requests" });
       }
     });
 
@@ -259,25 +287,7 @@ async function run() {
       }
     });
 
-    // teacher dlte future a implements korbo
-    // app.delete("/teacher-requests/:id", async (req, res) => {
-    //   const id = req.params.id;
-
-    //   try {
-    //     const result = await teacherRequestsCollection.deleteOne({
-    //       _id: new ObjectId(id),
-    //     });
-
-    //     if (result.deletedCount > 0) {
-    //       res.send({ message: "Request deleted successfully" });
-    //     } else {
-    //       res.status(404).send({ message: "Request not found" });
-    //     }
-    //   } catch (error) {
-    //     console.error(error);
-    //     res.status(500).send({ message: "Failed to delete request" });
-    //   }
-    // });
+  
 
     // Teacher added class API
     app.post("/classes", async (req, res) => {
@@ -309,7 +319,7 @@ async function run() {
       }
     });
 
-    // GET pending classes and pegination 
+    // GET pending classes and pegination
     app.get("/classes", async (req, res) => {
       try {
         const status = req.query.status;
@@ -424,7 +434,7 @@ async function run() {
       }
     });
 
-    // ক্লাস আইডি দিয়ে ক্লাসের বিস্তারিত আনবে
+    //class id to class details
     app.get("/classes/:id", async (req, res) => {
       const id = req.params.id;
       try {
@@ -458,7 +468,7 @@ async function run() {
       }
     });
 
-    // নতুন অ্যাসাইনমেন্ট যোগ করা
+    //new assigmnet added
     app.post("/assignments", async (req, res) => {
       const assignment = req.body;
 
@@ -490,7 +500,7 @@ async function run() {
       }
     });
 
-    // ক্লাস অনুযায়ী অ্যাসাইনমেন্টগুলো ফেচ করা
+    // class to assigment get
     app.get("/assignments", async (req, res) => {
       const classId = req.query.classId;
 
@@ -512,7 +522,7 @@ async function run() {
       }
     });
 
-    // স্টুডেন্ট এনরোল করবে
+    // student enroll
     app.post("/enrollments", async (req, res) => {
       const { classId, studentEmail } = req.body;
 
@@ -588,7 +598,7 @@ async function run() {
       }
     });
 
-    // ✅ Add this route in your backend server
+    // Add this route in your backend server
     // app.get("/submissions/count", async (req, res) => {
     //   const classId = req.query.classId;
 
@@ -634,8 +644,7 @@ async function run() {
       }
     });
 
-    // enroll count
-    // ✅ Total enrollment count
+    //  Total enrollment count
     app.get("/enrollments/count-all", async (req, res) => {
       try {
         const count = await enrollmentsCollection.countDocuments();
@@ -647,7 +656,7 @@ async function run() {
     });
 
     // total enroll
-    // ✅ Total enrollment count route
+    // Total enrollment count route
     app.get("/enrollments/count-all", async (req, res) => {
       try {
         const count = await enrollmentsCollection.countDocuments();

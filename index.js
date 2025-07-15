@@ -187,8 +187,6 @@ async function run() {
       }
     });
 
-  
-
     // get teacher req in paginaton
     app.get("/teacher-requests", async (req, res) => {
       try {
@@ -196,9 +194,8 @@ async function run() {
         page = parseInt(page);
         limit = parseInt(limit);
 
-       
         const query = {
-          status: { $ne: "approved" }, 
+          status: { $ne: "approved" },
         };
 
         if (category) {
@@ -287,8 +284,6 @@ async function run() {
       }
     });
 
-  
-
     // Teacher added class API
     app.post("/classes", async (req, res) => {
       const newClass = req.body;
@@ -322,12 +317,12 @@ async function run() {
     // GET pending classes and pegination
     app.get("/classes", async (req, res) => {
       try {
-        const status = req.query.status;
+        const status = req.query.status; // e.g. pending, accepted
         const page = parseInt(req.query.page) || 1;
         const limit = parseInt(req.query.limit) || 6;
         const skip = (page - 1) * limit;
 
-        let query = {};
+        const query = {};
         if (status) {
           query.status = status;
         }
@@ -338,7 +333,7 @@ async function run() {
           .find(query)
           .skip(skip)
           .limit(limit)
-          .sort({ createdAt: -1 }) // নতুন ক্লাস আগে চাইলে
+          .sort({ createdAt: -1 }) 
           .toArray();
 
         const totalPages = Math.ceil(total / limit);

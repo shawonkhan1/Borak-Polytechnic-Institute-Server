@@ -1,7 +1,7 @@
 const express = require("express");
 const cors = require("cors");
 const jwt = require("jsonwebtoken");
-const { MongoClient, ServerApiVersion } = require("mongodb");
+const { MongoClient, ServerApiVersion, Admin } = require("mongodb");
 require("dotenv").config();
 const { ObjectId } = require("mongodb");
 
@@ -55,6 +55,8 @@ async function run() {
     const teachingEvaluationsCollection = client
       .db("Borak")
       .collection("teaching-evaluations");
+
+      const eventsCollection = client.db("Borak").collection('events')
 
     // stripe key
     const stripe = require("stripe")(process.env.PAYMENT_GATWAY_KEY);
@@ -228,28 +230,29 @@ async function run() {
       const email = req.params.email;
 
       try {
-        // Reject করলে role হবে "student" (rejected না)
+        // Optionally update user role to "student" or keep unchanged
         const userUpdateResult = await usersCollection.updateOne(
           { email },
-          { $set: { role: "student", updatedAt: new Date() } }
+          { $set: { role: "student" } } // যদি চাও
         );
 
+        // Update teacher request status to "rejected"
         const requestUpdateResult = await teacherRequestsCollection.updateOne(
           { email },
-          { $set: { status: "rejected", updatedAt: new Date() } }
+          { $set: { status: "rejected" } }
         );
 
         if (
           userUpdateResult.modifiedCount > 0 ||
           requestUpdateResult.modifiedCount > 0
         ) {
-          res.send({ message: "User rejected and role set to student" });
+          res.send({ message: "Request rejected and role updated." });
         } else {
-          res.status(404).send({ message: "User or request not found" });
+          res.status(404).send({ message: "User or request not found." });
         }
       } catch (error) {
-        console.error("Reject teacher request error:", error);
-        res.status(500).send({ message: "Failed to reject teacher request" });
+        console.error(error);
+        res.status(500).send({ message: "Server error during rejection." });
       }
     });
 
@@ -258,29 +261,29 @@ async function run() {
       const email = req.params.email;
 
       try {
-        // 1. Update the user's role to "teacher"
+        // Update user role to "teacher"
         const userUpdateResult = await usersCollection.updateOne(
           { email },
-          { $set: { role: "teacher", updatedAt: new Date() } }
+          { $set: { role: "teacher" } }
         );
 
-        // 2. Update the teacher request status to "approved"
+        // Update teacher request status to "approved"
         const requestUpdateResult = await teacherRequestsCollection.updateOne(
           { email },
-          { $set: { status: "approved", updatedAt: new Date() } }
+          { $set: { status: "approved" } }
         );
 
         if (
           userUpdateResult.modifiedCount > 0 ||
           requestUpdateResult.modifiedCount > 0
         ) {
-          res.send({ message: "Teacher approved successfully" });
+          res.send({ message: "Request approved and role updated." });
         } else {
-          res.status(404).send({ message: "User or request not found" });
+          res.status(404).send({ message: "User or request not found." });
         }
       } catch (error) {
-        console.error("Teacher approval error:", error);
-        res.status(500).send({ message: "Internal server error" });
+        console.error(error);
+        res.status(500).send({ message: "Server error during approval." });
       }
     });
 
@@ -333,7 +336,7 @@ async function run() {
           .find(query)
           .skip(skip)
           .limit(limit)
-          .sort({ createdAt: -1 }) 
+          .sort({ createdAt: -1 })
           .toArray();
 
         const totalPages = Math.ceil(total / limit);
@@ -392,20 +395,41 @@ async function run() {
       }
     });
 
-    // class Teacher  email fetch
-
+    // class Teacher email fetch with pagination
     app.get("/classes/teacher", async (req, res) => {
       const email = req.query.email;
+      const page = parseInt(req.query.page) || 1;
+      const limit = parseInt(req.query.limit) || 6;
+      const skip = (page - 1) * limit;
+
       if (!email) return res.status(400).send({ message: "Email is required" });
 
       try {
-        const classes = await classesCollection.find({ email }).toArray();
-        res.send(classes);
+        const query = { email };
+
+        const total = await classesCollection.countDocuments(query);
+
+        const classes = await classesCollection
+          .find(query)
+          .skip(skip)
+          .limit(limit)
+          .sort({ createdAt: -1 })
+          .toArray();
+
+        const totalPages = Math.ceil(total / limit);
+
+        res.send({
+          classes,
+          currentPage: page,
+          totalPages,
+        });
       } catch (error) {
+        console.error(error);
         res.status(500).send({ message: "Failed to fetch classes" });
       }
     });
 
+    // update class
     // update class
     app.patch("/classes/:id", async (req, res) => {
       const id = req.params.id;
@@ -765,6 +789,24 @@ async function run() {
       } catch (error) {
         console.error("Submit assignment error:", error);
         res.status(500).send({ message: "Server error" });
+      }
+    });
+
+    // event add to Admin
+    app.post("/events", async (req, res) => {
+      const newEvent = req.body;
+      const result = await eventsCollection.insertOne(newEvent);
+      res.send(result);
+    });
+
+    // GET all events
+    app.get("/events", async (req, res) => {
+      try {
+        const result = await eventsCollection.find().toArray();
+        res.send(result);
+      } catch (err) {
+        console.error("Error getting events:", err);
+        res.status(500).send({ error: "Failed to fetch events" });
       }
     });
 

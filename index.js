@@ -56,7 +56,9 @@ async function run() {
       .db("Borak")
       .collection("teaching-evaluations");
 
-      const eventsCollection = client.db("Borak").collection('events')
+    const eventsCollection = client.db("Borak").collection("events");
+
+    const paymentsCollection = client.db("Borak").collection("payments");
 
     // stripe key
     const stripe = require("stripe")(process.env.PAYMENT_GATWAY_KEY);
@@ -808,6 +810,41 @@ async function run() {
         console.error("Error getting events:", err);
         res.status(500).send({ error: "Failed to fetch events" });
       }
+    });
+
+    //  Payment add
+    app.post("/payments", async (req, res) => {
+      const paymentInfo = req.body;
+      if (!paymentInfo.transactionId || !paymentInfo.amount) {
+        return res.status(400).send({ error: "Invalid payment data" });
+      }
+      try {
+        const result = await paymentsCollection.insertOne(paymentInfo);
+        res.send({ insertedId: result.insertedId });
+      } catch (err) {
+        console.error("Error saving payment:", err);
+        res.status(500).send({ error: "Failed to save payment data" });
+      }
+    });
+
+    // payment get
+    app.get("/payments", async (req, res) => {
+      const page = parseInt(req.query.page) || 1;
+      const limit = parseInt(req.query.limit) || 10;
+
+      const skip = (page - 1) * limit;
+
+      const payments = await paymentsCollection
+        .find()
+        .skip(skip)
+        .limit(limit)
+        .toArray();
+      const totalPayments = await paymentsCollection.countDocuments();
+
+      res.send({
+        payments,
+        totalPages: Math.ceil(totalPayments / limit),
+      });
     });
 
     await client.db("admin").command({ ping: 1 });

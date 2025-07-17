@@ -10,10 +10,12 @@ const port = process.env.PORT || 5000;
 
 
 
-
+const decodedkey = Buffer.from(process.env.FB_SERVICE_KEY,"base64").toString('utf8')
 
 // firebase service account key
-const serviceAccount = require("./firebase.json");
+const serviceAccount = JSON.parse(decodedkey);
+// const serviceAccount = require("./firebase.json");
+
 
 admin.initializeApp({
   credential: admin.credential.cert(serviceAccount)
@@ -24,7 +26,11 @@ admin.initializeApp({
 
 
 
-app.use(cors());
+app.use(cors({origin: ["https://bejewelled-strudel-e37f3d.netlify.app","http://localhost:5173"],credentials:true }));
+
+
+
+
 app.use(express.json());
 
 const NAME = process.env.BORAK_USER;
@@ -92,6 +98,8 @@ async function run() {
     // stripe key
     const stripe = require("stripe")(process.env.PAYMENT_GATWAY_KEY);
 
+
+
     // Create Payment Intent API
     app.post("/create-payment-intent", async (req, res) => {
       const { price } = req.body;
@@ -147,7 +155,7 @@ async function run() {
     });
 
     //get user
-    app.get("/users", async (req, res) => {
+    app.get("/users",   async (req, res) => {
       try {
         const email = req.query.email;
         let query = {};
@@ -162,7 +170,7 @@ async function run() {
     });
 
     // usersCollection tke update role in teacher(MongoDB)
-    app.patch("/users/role/:email", async (req, res) => {
+    app.patch("/users/role/:email",  async (req, res) => {
       const email = req.params.email;
       const newRole = req.body.role;
 
@@ -221,7 +229,7 @@ async function run() {
     });
 
     // get teacher req in paginaton
-    app.get("/teacher-requests", async (req, res) => {
+    app.get("/teacher-requests",  async (req, res) => {
       try {
         let { page = 1, limit = 5, category = "" } = req.query;
         page = parseInt(page);
@@ -257,7 +265,7 @@ async function run() {
     });
 
     // teacher requst reject and role is rejected
-    app.patch("/teacher-requests/reject/:email", async (req, res) => {
+    app.patch("/teacher-requests/reject/:email",  async (req, res) => {
       const email = req.params.email;
 
       try {
@@ -288,7 +296,7 @@ async function run() {
     });
 
     //  Approve teacher request and set role to "teacher"
-    app.patch("/teacher-requests/status/:email", async (req, res) => {
+    app.patch("/teacher-requests/status/:email",  async (req, res) => {
       const email = req.params.email;
 
       try {
@@ -349,7 +357,7 @@ async function run() {
     });
 
     // GET pending classes and pegination
-    app.get("/classes", async (req, res) => {
+    app.get("/classes",  async (req, res) => {
       try {
         const status = req.query.status; // e.g. pending, accepted
         const page = parseInt(req.query.page) || 1;
@@ -384,7 +392,7 @@ async function run() {
     });
 
     // class status update(approve)
-    app.patch("/classes/approve/:id", async (req, res) => {
+    app.patch("/classes/approve/:id",  async (req, res) => {
       const id = req.params.id;
       const newStatus = req.body.status; // expected: "accepted"
 
@@ -427,7 +435,7 @@ async function run() {
     });
 
     // class Teacher email fetch with pagination
-    app.get("/classes/teacher", async (req, res) => {
+    app.get("/classes/teacher",  async (req, res) => {
       const email = req.query.email;
 
       const page = parseInt(req.query.page) || 1;
@@ -503,7 +511,7 @@ async function run() {
     });
 
     // class dlte  by teacer
-    app.delete("/classes/:id", async (req, res) => {
+    app.delete("/classes/:id",  async (req, res) => {
       const id = req.params.id;
       try {
         const result = await classesCollection.deleteOne({
@@ -552,7 +560,7 @@ async function run() {
     });
 
     // class to assigment get
-    app.get("/assignments", async (req, res) => {
+    app.get("/assignments",  async (req, res) => {
       const classId = req.query.classId;
 
       if (!classId) {
@@ -612,7 +620,7 @@ async function run() {
     });
 
     // get enrollment
-    app.get("/enrollments", async (req, res) => {
+    app.get("/enrollments",  async (req, res) => {
       const studentEmail = req.query.studentEmail;
 
       if (!studentEmail) {
@@ -706,9 +714,9 @@ async function run() {
       }
     });
 
-    // total enroll
+
     // Total enrollment count route
-    app.get("/enrollments/count-all", async (req, res) => {
+    app.get("/enrollments/count-all",  async (req, res) => {
       try {
         const count = await enrollmentsCollection.countDocuments();
         res.send({ count });
@@ -754,7 +762,7 @@ async function run() {
     });
 
     // Get all teaching evaluations
-    app.get("/teaching-evaluations/all", async (req, res) => {
+    app.get("/teaching-evaluations/all",  async (req, res) => {
       try {
         const evaluations = await teachingEvaluationsCollection
           .find({})
@@ -858,7 +866,7 @@ async function run() {
     });
 
     // payment get
-    app.get("/payments", verifyWebToken, async (req, res) => {
+    app.get("/payments",  async (req, res) => {
       const page = parseInt(req.query.page) || 1;
       const limit = parseInt(req.query.limit) || 10;
 
@@ -885,6 +893,10 @@ async function run() {
 }
 
 run().catch(console.dir);
+
+app.get("/", (req, res) => {
+  res.send("Server is working successfully!");
+});
 
 app.listen(port, () => {
   console.log(`Server running on port: ${port}`);

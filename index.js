@@ -4,9 +4,25 @@ const jwt = require("jsonwebtoken");
 const { MongoClient, ServerApiVersion, Admin } = require("mongodb");
 require("dotenv").config();
 const { ObjectId } = require("mongodb");
-
+const admin = require("firebase-admin");
 const app = express();
 const port = process.env.PORT || 5000;
+
+
+
+
+
+// firebase service account key
+const serviceAccount = require("./firebase.json");
+
+admin.initializeApp({
+  credential: admin.credential.cert(serviceAccount)
+});
+
+
+
+
+
 
 app.use(cors());
 app.use(express.json());
@@ -24,19 +40,32 @@ const client = new MongoClient(uri, {
   },
 });
 
-function verifyJWT(req, res, next) {
-  const authorization = req.headers.authorization;
-  if (!authorization)
-    return res.status(401).send({ error: true, message: "Unauthorized" });
 
-  const token = authorization.split(" ")[1];
-  jwt.verify(token, process.env.JWT_SECRET, (err, decoded) => {
-    if (err)
-      return res.status(403).send({ error: true, message: "Forbidden access" });
-    req.decoded = decoded;
-    next();
-  });
+// jwt 
+const verifyWebToken = async(req, res,next) => {
+   const authHeader = req.headers.authorization;  
+  if(!authHeader){
+    return res.status(401).send({message: "unauthorized access"})
+  }
+  const token = authHeader.split(' ')[1];
+  if(!token){
+    return res.status(401).send({message: "unauthorized access"})
+
+  }
+  // verify token
+  try{
+  const decoded = await admin.auth().verifyIdToken(token)
+  req.decoded = decoded;
+  next()
+  }
+  catch(error){
+    return res.status(403).send({message: "forbiden access"})
+  }
+
 }
+
+
+
 
 async function run() {
   try {
@@ -400,6 +429,7 @@ async function run() {
     // class Teacher email fetch with pagination
     app.get("/classes/teacher", async (req, res) => {
       const email = req.query.email;
+
       const page = parseInt(req.query.page) || 1;
       const limit = parseInt(req.query.limit) || 6;
       const skip = (page - 1) * limit;
@@ -432,7 +462,7 @@ async function run() {
     });
 
     // update class
-    // update class
+
     app.patch("/classes/:id", async (req, res) => {
       const id = req.params.id;
       const updateData = req.body;
@@ -828,7 +858,7 @@ async function run() {
     });
 
     // payment get
-    app.get("/payments", async (req, res) => {
+    app.get("/payments", verifyWebToken, async (req, res) => {
       const page = parseInt(req.query.page) || 1;
       const limit = parseInt(req.query.limit) || 10;
 

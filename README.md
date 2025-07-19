@@ -111,4 +111,5 @@ Error handling and validation
 
 ---
 
-![Home Page Screenshot](./Screenshot%202025-07-19%20214209.png)
+![Home Page Screenshot](https://i.ibb.co/r2Kp7Zw0/Screenshot-2025-07-19-214209.png)
+

@@ -50,7 +50,8 @@ const client = new MongoClient(uri, {
 // jwt 
 const verifyWebToken = async(req, res,next) => {
    const authHeader = req.headers.authorization;  
-  if(!authHeader){
+  console.log(authHeader,"shawon");
+   if(!authHeader){
     return res.status(401).send({message: "unauthorized access"})
   }
   const token = authHeader.split(' ')[1];
@@ -155,7 +156,7 @@ async function run() {
     });
 
     //get user
-    app.get("/users",   async (req, res) => {
+    app.get("/users", verifyWebToken,  async (req, res) => {
       try {
         const email = req.query.email;
         let query = {};
@@ -170,7 +171,7 @@ async function run() {
     });
 
     // usersCollection tke update role in teacher(MongoDB)
-    app.patch("/users/role/:email",  async (req, res) => {
+    app.patch("/users/role/:email", verifyWebToken,  async (req, res) => {
       const email = req.params.email;
       const newRole = req.body.role;
 
@@ -196,7 +197,7 @@ async function run() {
     });
 
     // POST teacher application requests
-    app.post("/teacher-requests", async (req, res) => {
+    app.post("/teacher-requests", verifyWebToken, async (req, res) => {
       const data = req.body;
 
       // Basic validation (optional, add more if needed)
@@ -229,7 +230,7 @@ async function run() {
     });
 
     // get teacher req in paginaton
-    app.get("/teacher-requests",  async (req, res) => {
+    app.get("/teacher-requests", verifyWebToken,  async (req, res) => {
       try {
         let { page = 1, limit = 5, category = "" } = req.query;
         page = parseInt(page);
@@ -265,7 +266,7 @@ async function run() {
     });
 
     // teacher requst reject and role is rejected
-    app.patch("/teacher-requests/reject/:email",  async (req, res) => {
+    app.patch("/teacher-requests/reject/:email", verifyWebToken, async (req, res) => {
       const email = req.params.email;
 
       try {
@@ -296,7 +297,7 @@ async function run() {
     });
 
     //  Approve teacher request and set role to "teacher"
-    app.patch("/teacher-requests/status/:email",  async (req, res) => {
+    app.patch("/teacher-requests/status/:email", verifyWebToken,  async (req, res) => {
       const email = req.params.email;
 
       try {
@@ -327,7 +328,7 @@ async function run() {
     });
 
     // Teacher added class API
-    app.post("/classes", async (req, res) => {
+    app.post("/classes", verifyWebToken, async (req, res) => {
       const newClass = req.body;
 
       if (
@@ -357,7 +358,7 @@ async function run() {
     });
 
     // GET pending classes and pegination
-    app.get("/classes",  async (req, res) => {
+    app.get("/classes", verifyWebToken,  async (req, res) => {
       try {
         const status = req.query.status; // e.g. pending, accepted
         const page = parseInt(req.query.page) || 1;
@@ -392,7 +393,7 @@ async function run() {
     });
 
     // class status update(approve)
-    app.patch("/classes/approve/:id",  async (req, res) => {
+    app.patch("/classes/approve/:id", verifyWebToken,  async (req, res) => {
       const id = req.params.id;
       const newStatus = req.body.status; // expected: "accepted"
 
@@ -416,7 +417,7 @@ async function run() {
     });
 
     // class dlte API
-    app.delete("/classes/:id", async (req, res) => {
+    app.delete("/classes/:id", verifyWebToken, async (req, res) => {
       const id = req.params.id;
 
       try {
@@ -435,7 +436,7 @@ async function run() {
     });
 
     // class Teacher email fetch with pagination
-    app.get("/classes/teacher",  async (req, res) => {
+    app.get("/classes/teacher", verifyWebToken,  async (req, res) => {
       const email = req.query.email;
 
       const page = parseInt(req.query.page) || 1;
@@ -471,7 +472,7 @@ async function run() {
 
     // update class
 
-    app.patch("/classes/:id", async (req, res) => {
+    app.patch("/classes/:id", verifyWebToken, async (req, res) => {
       const id = req.params.id;
       const updateData = req.body;
 
@@ -494,7 +495,7 @@ async function run() {
     });
 
     //class id to class details
-    app.get("/classes/:id", async (req, res) => {
+    app.get("/classes/:id", verifyWebToken, async (req, res) => {
       const id = req.params.id;
       try {
         const classItem = await classesCollection.findOne({
@@ -511,7 +512,7 @@ async function run() {
     });
 
     // class dlte  by teacer
-    app.delete("/classes/:id",  async (req, res) => {
+    app.delete("/classes/:id", verifyWebToken,  async (req, res) => {
       const id = req.params.id;
       try {
         const result = await classesCollection.deleteOne({
@@ -582,7 +583,7 @@ async function run() {
     });
 
     // student enroll
-    app.post("/enrollments", async (req, res) => {
+    app.post("/enrollments", verifyWebToken, async (req, res) => {
       const { classId, studentEmail } = req.body;
 
       if (!classId || !studentEmail) {
@@ -620,7 +621,7 @@ async function run() {
     });
 
     // get enrollment
-    app.get("/enrollments",  async (req, res) => {
+    app.get("/enrollments", verifyWebToken,  async (req, res) => {
       const studentEmail = req.query.studentEmail;
 
       if (!studentEmail) {
@@ -657,29 +658,7 @@ async function run() {
       }
     });
 
-    // Add this route in your backend server
-    // app.get("/submissions/count", async (req, res) => {
-    //   const classId = req.query.classId;
-
-    //   if (!classId) {
-    //     return res.status(400).send({ message: "classId is required" });
-    //   }
-
-    //   try {
-    //     const count = await client
-    //       .db("Borak")
-    //       .collection("submissions")
-    //       .countDocuments({ classId });
-
-    //     res.send({ count });
-    //   } catch (error) {
-    //     console.error("Error getting submission count:", error);
-    //     res.status(500).send({ message: "Failed to get submission count" });
-    //   }
-    // });
-
-    // submiton count
-
+ 
     app.get("/submissions/count-by-assignment", async (req, res) => {
       const assignmentId = req.query.assignmentId;
 
@@ -714,20 +693,10 @@ async function run() {
       }
     });
 
-
-    // Total enrollment count route
-    app.get("/enrollments/count-all",  async (req, res) => {
-      try {
-        const count = await enrollmentsCollection.countDocuments();
-        res.send({ count });
-      } catch (err) {
-        console.error("Failed to count enrollments", err);
-        res.status(500).send({ message: "Failed to count enrollments" });
-      }
-    });
+ 
 
     // POST teaching evaluation
-    app.post("/teaching-evaluations", async (req, res) => {
+    app.post("/teaching-evaluations", verifyWebToken, async (req, res) => {
       const evaluation = req.body;
 
       if (
@@ -797,7 +766,7 @@ async function run() {
     });
 
     // assigmnt add
-    app.post("/assignments/:id/submit", async (req, res) => {
+    app.post("/assignments/:id/submit", verifyWebToken, async (req, res) => {
       const assignmentId = req.params.id;
       const { submissionText } = req.body;
 
@@ -866,7 +835,7 @@ async function run() {
     });
 
     // payment get
-    app.get("/payments",  async (req, res) => {
+    app.get("/payments", verifyWebToken,  async (req, res) => {
       const page = parseInt(req.query.page) || 1;
       const limit = parseInt(req.query.limit) || 10;
 

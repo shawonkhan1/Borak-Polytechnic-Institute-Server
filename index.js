@@ -156,7 +156,7 @@ async function run() {
     });
 
     //get user
-    app.get("/users", verifyWebToken,  async (req, res) => {
+    app.get("/users",   async (req, res) => {
       try {
         const email = req.query.email;
         let query = {};
@@ -358,7 +358,7 @@ async function run() {
     });
 
     // GET pending classes and pegination
-    app.get("/classes", verifyWebToken,  async (req, res) => {
+    app.get("/classes",   async (req, res) => {
       try {
         const status = req.query.status; // e.g. pending, accepted
         const page = parseInt(req.query.page) || 1;

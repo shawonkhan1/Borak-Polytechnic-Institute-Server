@@ -7,12 +7,14 @@
 | Link Type           | URL                                                                                     |
 |---------------------|-----------------------------------------------------------------------------------------|
 | 🔴 Live Site         | [https://bejewelled-strudel-e37f3d.netlify.app/](https://bejewelled-strudel-e37f3d.netlify.app/)       |
-| 💻 Client Side Repo  | [https://github.com/Programming-Hero-Web-Course4/b11a12-client-side-shawonkhan1](https://github.com/Programming-Hero-Web-Course4/b11a12-client-side-shawonkhan1) |
-| ⚙️ Server Side Repo  | [https://github.com/Programming-Hero-Web-Course4/b11a12-server-side-shawonkhan1](https://github.com/Programming-Hero-Web-Course4/b11a12-server-side-shawonkhan1) |
+| 💻 Client Side Repo  | [https://github.com/shawonkhan1/Borak-Polytechnic-Institute](https://github.com/shawonkhan1/Borak-Polytechnic-Institute) |
+| ⚙️ Server Side Repo  | [https://github.com/shawonkhan1/Borak-Polytechnic-Institute-Server](https://github.com/shawonkhan1/Borak-Polytechnic-Institute-Server) |
 
 ---
 
+Admin Email - zahid@gmail.com
 
+Admin Pass - 123456
 
 ---
 

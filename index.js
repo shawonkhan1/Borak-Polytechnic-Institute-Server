@@ -8,28 +8,27 @@ const admin = require("firebase-admin");
 const app = express();
 const port = process.env.PORT || 5000;
 
-
-
-const decodedkey = Buffer.from(process.env.FB_SERVICE_KEY,"base64").toString('utf8')
+const decodedkey = Buffer.from(process.env.FB_SERVICE_KEY, "base64").toString(
+  "utf8"
+);
 
 // firebase service account key
 const serviceAccount = JSON.parse(decodedkey);
 // const serviceAccount = require("./firebase.json");
 
-
 admin.initializeApp({
-  credential: admin.credential.cert(serviceAccount)
+  credential: admin.credential.cert(serviceAccount),
 });
 
-
-
-
-
-
-app.use(cors({origin: ["https://bejewelled-strudel-e37f3d.netlify.app","http://localhost:5173"],credentials:true }));
-
-
-
+app.use(
+  cors({
+    origin: [
+      "https://bejewelled-strudel-e37f3d.netlify.app",
+      "http://localhost:5173",
+    ],
+    credentials: true,
+  })
+);
 
 app.use(express.json());
 
@@ -46,33 +45,26 @@ const client = new MongoClient(uri, {
   },
 });
 
-
-// jwt 
-const verifyWebToken = async(req, res,next) => {
-   const authHeader = req.headers.authorization;  
-  console.log(authHeader,"shawon");
-   if(!authHeader){
-    return res.status(401).send({message: "unauthorized access"})
+// jwt
+const verifyWebToken = async (req, res, next) => {
+  const authHeader = req.headers.authorization;
+  console.log(authHeader, "shawon");
+  if (!authHeader) {
+    return res.status(401).send({ message: "unauthorized access" });
   }
-  const token = authHeader.split(' ')[1];
-  if(!token){
-    return res.status(401).send({message: "unauthorized access"})
-
+  const token = authHeader.split(" ")[1];
+  if (!token) {
+    return res.status(401).send({ message: "unauthorized access" });
   }
   // verify token
-  try{
-  const decoded = await admin.auth().verifyIdToken(token)
-  req.decoded = decoded;
-  next()
+  try {
+    const decoded = await admin.auth().verifyIdToken(token);
+    req.decoded = decoded;
+    next();
+  } catch (error) {
+    return res.status(403).send({ message: "forbiden access" });
   }
-  catch(error){
-    return res.status(403).send({message: "forbiden access"})
-  }
-
-}
-
-
-
+};
 
 async function run() {
   try {
@@ -98,8 +90,6 @@ async function run() {
 
     // stripe key
     const stripe = require("stripe")(process.env.PAYMENT_GATWAY_KEY);
-
-
 
     // Create Payment Intent API
     app.post("/create-payment-intent", async (req, res) => {
@@ -156,7 +146,7 @@ async function run() {
     });
 
     //get user
-    app.get("/users",   async (req, res) => {
+    app.get("/users", async (req, res) => {
       try {
         const email = req.query.email;
         let query = {};
@@ -171,7 +161,7 @@ async function run() {
     });
 
     // usersCollection tke update role in teacher(MongoDB)
-    app.patch("/users/role/:email", verifyWebToken,  async (req, res) => {
+    app.patch("/users/role/:email", verifyWebToken, async (req, res) => {
       const email = req.params.email;
       const newRole = req.body.role;
 
@@ -230,7 +220,7 @@ async function run() {
     });
 
     // get teacher req in paginaton
-    app.get("/teacher-requests", verifyWebToken,  async (req, res) => {
+    app.get("/teacher-requests", verifyWebToken, async (req, res) => {
       try {
         let { page = 1, limit = 5, category = "" } = req.query;
         page = parseInt(page);
@@ -266,66 +256,74 @@ async function run() {
     });
 
     // teacher requst reject and role is rejected
-    app.patch("/teacher-requests/reject/:email", verifyWebToken, async (req, res) => {
-      const email = req.params.email;
+    app.patch(
+      "/teacher-requests/reject/:email",
+      verifyWebToken,
+      async (req, res) => {
+        const email = req.params.email;
 
-      try {
-        // Optionally update user role to "student" or keep unchanged
-        const userUpdateResult = await usersCollection.updateOne(
-          { email },
-          { $set: { role: "student" } } // যদি চাও
-        );
+        try {
+          // Optionally update user role to "student" or keep unchanged
+          const userUpdateResult = await usersCollection.updateOne(
+            { email },
+            { $set: { role: "student" } } // যদি চাও
+          );
 
-        // Update teacher request status to "rejected"
-        const requestUpdateResult = await teacherRequestsCollection.updateOne(
-          { email },
-          { $set: { status: "rejected" } }
-        );
+          // Update teacher request status to "rejected"
+          const requestUpdateResult = await teacherRequestsCollection.updateOne(
+            { email },
+            { $set: { status: "rejected" } }
+          );
 
-        if (
-          userUpdateResult.modifiedCount > 0 ||
-          requestUpdateResult.modifiedCount > 0
-        ) {
-          res.send({ message: "Request rejected and role updated." });
-        } else {
-          res.status(404).send({ message: "User or request not found." });
+          if (
+            userUpdateResult.modifiedCount > 0 ||
+            requestUpdateResult.modifiedCount > 0
+          ) {
+            res.send({ message: "Request rejected and role updated." });
+          } else {
+            res.status(404).send({ message: "User or request not found." });
+          }
+        } catch (error) {
+          console.error(error);
+          res.status(500).send({ message: "Server error during rejection." });
         }
-      } catch (error) {
-        console.error(error);
-        res.status(500).send({ message: "Server error during rejection." });
       }
-    });
+    );
 
     //  Approve teacher request and set role to "teacher"
-    app.patch("/teacher-requests/status/:email", verifyWebToken,  async (req, res) => {
-      const email = req.params.email;
+    app.patch(
+      "/teacher-requests/status/:email",
+      verifyWebToken,
+      async (req, res) => {
+        const email = req.params.email;
 
-      try {
-        // Update user role to "teacher"
-        const userUpdateResult = await usersCollection.updateOne(
-          { email },
-          { $set: { role: "teacher" } }
-        );
+        try {
+          // Update user role to "teacher"
+          const userUpdateResult = await usersCollection.updateOne(
+            { email },
+            { $set: { role: "teacher" } }
+          );
 
-        // Update teacher request status to "approved"
-        const requestUpdateResult = await teacherRequestsCollection.updateOne(
-          { email },
-          { $set: { status: "approved" } }
-        );
+          // Update teacher request status to "approved"
+          const requestUpdateResult = await teacherRequestsCollection.updateOne(
+            { email },
+            { $set: { status: "approved" } }
+          );
 
-        if (
-          userUpdateResult.modifiedCount > 0 ||
-          requestUpdateResult.modifiedCount > 0
-        ) {
-          res.send({ message: "Request approved and role updated." });
-        } else {
-          res.status(404).send({ message: "User or request not found." });
+          if (
+            userUpdateResult.modifiedCount > 0 ||
+            requestUpdateResult.modifiedCount > 0
+          ) {
+            res.send({ message: "Request approved and role updated." });
+          } else {
+            res.status(404).send({ message: "User or request not found." });
+          }
+        } catch (error) {
+          console.error(error);
+          res.status(500).send({ message: "Server error during approval." });
         }
-      } catch (error) {
-        console.error(error);
-        res.status(500).send({ message: "Server error during approval." });
       }
-    });
+    );
 
     // Teacher added class API
     app.post("/classes", verifyWebToken, async (req, res) => {
@@ -358,7 +356,7 @@ async function run() {
     });
 
     // GET pending classes and pegination
-    app.get("/classes",   async (req, res) => {
+    app.get("/classes", async (req, res) => {
       try {
         const status = req.query.status; // e.g. pending, accepted
         const page = parseInt(req.query.page) || 1;
@@ -370,13 +368,19 @@ async function run() {
           query.status = status;
         }
 
+        // Sort logic
+        const sortField = req.query.sortField || "createdAt"; // default: createdAt
+        const sortOrder = req.query.sortOrder === "desc" ? -1 : 1; // asc:1, desc:-1
+        const sortOptions = { [sortField]: sortOrder };
+
         const total = await classesCollection.countDocuments(query);
 
         const classes = await classesCollection
           .find(query)
           .skip(skip)
           .limit(limit)
-          .sort({ createdAt: -1 })
+          // .sort({ createdAt: -1 })
+          .sort(sortOptions)
           .toArray();
 
         const totalPages = Math.ceil(total / limit);
@@ -393,7 +397,7 @@ async function run() {
     });
 
     // class status update(approve)
-    app.patch("/classes/approve/:id", verifyWebToken,  async (req, res) => {
+    app.patch("/classes/approve/:id", verifyWebToken, async (req, res) => {
       const id = req.params.id;
       const newStatus = req.body.status; // expected: "accepted"
 
@@ -436,7 +440,7 @@ async function run() {
     });
 
     // class Teacher email fetch with pagination
-    app.get("/classes/teacher", verifyWebToken,  async (req, res) => {
+    app.get("/classes/teacher", verifyWebToken, async (req, res) => {
       const email = req.query.email;
 
       const page = parseInt(req.query.page) || 1;
@@ -512,7 +516,7 @@ async function run() {
     });
 
     // class dlte  by teacer
-    app.delete("/classes/:id", verifyWebToken,  async (req, res) => {
+    app.delete("/classes/:id", verifyWebToken, async (req, res) => {
       const id = req.params.id;
       try {
         const result = await classesCollection.deleteOne({
@@ -561,7 +565,7 @@ async function run() {
     });
 
     // class to assigment get
-    app.get("/assignments",  async (req, res) => {
+    app.get("/assignments", async (req, res) => {
       const classId = req.query.classId;
 
       if (!classId) {
@@ -621,7 +625,7 @@ async function run() {
     });
 
     // get enrollment
-    app.get("/enrollments", verifyWebToken,  async (req, res) => {
+    app.get("/enrollments", verifyWebToken, async (req, res) => {
       const studentEmail = req.query.studentEmail;
 
       if (!studentEmail) {
@@ -658,7 +662,6 @@ async function run() {
       }
     });
 
- 
     app.get("/submissions/count-by-assignment", async (req, res) => {
       const assignmentId = req.query.assignmentId;
 
@@ -692,8 +695,6 @@ async function run() {
         res.status(500).send({ message: "Failed to count enrollments" });
       }
     });
-
- 
 
     // POST teaching evaluation
     app.post("/teaching-evaluations", verifyWebToken, async (req, res) => {
@@ -731,7 +732,7 @@ async function run() {
     });
 
     // Get all teaching evaluations
-    app.get("/teaching-evaluations/all",  async (req, res) => {
+    app.get("/teaching-evaluations/all", async (req, res) => {
       try {
         const evaluations = await teachingEvaluationsCollection
           .find({})
@@ -835,7 +836,7 @@ async function run() {
     });
 
     // payment get
-    app.get("/payments", verifyWebToken,  async (req, res) => {
+    app.get("/payments", verifyWebToken, async (req, res) => {
       const page = parseInt(req.query.page) || 1;
       const limit = parseInt(req.query.limit) || 10;
 
